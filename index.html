@@ -255,8 +255,32 @@
           </div>
         </div>
 
+        <div class="card full" id="compareTypeCard" style="display:none;">
+          <h3><span class="num">03</span> So sánh Lãi đơn vs Lãi kép</h3>
+          <div class="page-sub" style="margin-top:-6px;margin-bottom:14px;">Cùng số tiền gốc, cùng lãi suất, cùng kỳ hạn — xem hình thức nào lời hơn.</div>
+          <div class="chart-wrap"><canvas id="compareTypeChart"></canvas></div>
+          <div class="results" style="margin-top:16px;">
+            <div class="stat">
+              <div class="stat-label">Tổng nhận — Lãi đơn</div>
+              <div class="stat-value mono" id="cmpSimpleTotal">—</div>
+            </div>
+            <div class="stat accent">
+              <div class="stat-label">Tổng nhận — Lãi kép</div>
+              <div class="stat-value mono" id="cmpCompoundTotal">—</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Chênh lệch</div>
+              <div class="stat-value mono" id="cmpDiff">—</div>
+            </div>
+          </div>
+          <div class="card" style="margin-top:14px;background:var(--bg);box-shadow:none;">
+            <h3 style="font-size:14px;"><span class="num">💡</span> Nhận định &amp; lời khuyên</h3>
+            <div id="cmpAdvice" style="font-size:14px;line-height:1.6;color:var(--text);"></div>
+          </div>
+        </div>
+
         <div class="card full" id="timelineCard" style="display:none;">
-          <h3><span class="num">03</span> Diễn biến theo từng kỳ</h3>
+          <h3><span class="num">04</span> Diễn biến theo từng kỳ</h3>
           <table id="timelineTable"><thead><tr><th>Kỳ</th><th>Số dư</th></tr></thead><tbody></tbody></table>
         </div>
       </div>
@@ -439,6 +463,7 @@ function fmt(n){
 
 let lastResult = null;
 let growthChart = null;
+let compareTypeChart = null;
 
 function computeSeries({principal, annualRate, termMonths, type, compoundEveryMonths, extraMonthly}){
   const monthlyRate = annualRate/100/12;
@@ -541,6 +566,66 @@ function runCalculation(){
 
   lastResult = {principal, annualRate, termMonths, interestType, totalContributed, totalInterest, finalBalance};
   saveHistory(lastResult);
+
+  renderTypeComparison({principal, annualRate, termMonths, compoundEveryMonths, extraMonthly});
+}
+
+/* ---------------- SIMPLE vs COMPOUND COMPARISON CHART ---------------- */
+function renderTypeComparison({principal, annualRate, termMonths, compoundEveryMonths, extraMonthly}){
+  const simpleSeries = computeSeries({principal, annualRate, termMonths, type:'simple', compoundEveryMonths, extraMonthly});
+  const compoundSeries = computeSeries({principal, annualRate, termMonths, type:'compound', compoundEveryMonths, extraMonthly});
+
+  const simpleTotal = simpleSeries[simpleSeries.length-1];
+  const compoundTotal = compoundSeries[compoundSeries.length-1];
+  const diff = compoundTotal - simpleTotal;
+
+  document.getElementById('cmpSimpleTotal').textContent = fmt(simpleTotal);
+  document.getElementById('cmpCompoundTotal').textContent = fmt(compoundTotal);
+  document.getElementById('cmpDiff').textContent = (diff>=0?'+':'') + fmt(diff);
+
+  const labels = simpleSeries.map((_,i)=> i===0 ? 'Bắt đầu' : `Tháng ${i}`);
+  const ctx = document.getElementById('compareTypeChart').getContext('2d');
+  if(compareTypeChart) compareTypeChart.destroy();
+  const isDark = document.documentElement.getAttribute('data-theme')==='dark';
+  compareTypeChart = new Chart(ctx,{
+    type:'line',
+    data:{labels, datasets:[
+      {label:'Lãi đơn', data:simpleSeries, borderColor:'#E8A33D', backgroundColor:'rgba(232,163,61,0.1)', fill:false, tension:0.3, pointRadius:0, borderWidth:2},
+      {label:'Lãi kép', data:compoundSeries, borderColor:'#2EC4B6', backgroundColor:'rgba(46,196,182,0.12)', fill:false, tension:0.3, pointRadius:0, borderWidth:2},
+    ]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:true, labels:{color: isDark?'#EAF0F8':'#0F1B2D'}}},
+      scales:{
+        x:{ticks:{color: isDark?'#8FA1BC':'#5B6B84', maxTicksLimit:8}, grid:{display:false}},
+        y:{ticks:{color: isDark?'#8FA1BC':'#5B6B84', callback:v=>Math.round(v/1000000)+'tr'}, grid:{color: isDark?'#1E2C44':'#DFE6EE'}}
+      }
+    }
+  });
+
+  // ---- Sinh nhận định & lời khuyên tự động ----
+  const pctDiff = simpleTotal>0 ? (diff/simpleTotal*100) : 0;
+  let advice = '';
+
+  if(Math.abs(diff) < principal*0.001){
+    advice = `Với kỳ hạn ${termMonths} tháng, lãi đơn và lãi kép cho kết quả gần như nhau (chênh lệch không đáng kể). Ở kỳ hạn ngắn, chu kỳ ghép lãi chưa có đủ thời gian để tạo ra hiệu ứng "lãi mẹ đẻ lãi kép", nên hai hình thức gần như tương đương.`;
+  } else if(diff > 0){
+    advice = `Lãi kép cho tổng nhận cao hơn lãi đơn khoảng <strong>${fmt(diff)}</strong> (tương đương ${pctDiff.toFixed(2)}%) trong ${termMonths} tháng. `;
+    if(termMonths >= 12){
+      advice += `Đây là kỳ hạn tương đối dài, nên lãi kép phát huy rõ lợi thế nhờ lãi được cộng dồn vào gốc để tính lãi các kỳ sau. <strong>Lời khuyên:</strong> nếu mục tiêu của bạn là tiết kiệm dài hạn (mua nhà, hưu trí, quỹ dự phòng nhiều năm), nên ưu tiên gửi kỳ hạn dài với hình thức lãi kép, và cân nhắc để ngân hàng tự động tái tục (rollover) mỗi kỳ để lãi tiếp tục sinh lãi.`;
+    } else {
+      advice += `Ở kỳ hạn ngắn dưới 12 tháng, chênh lệch giữa lãi kép và lãi đơn còn khá nhỏ. <strong>Lời khuyên:</strong> nếu bạn cần rút tiền sớm hoặc mục tiêu ngắn hạn (dưới 1 năm), có thể chọn kỳ hạn phù hợp với nhu cầu sử dụng tiền hơn là chỉ chạy theo loại lãi, vì khác biệt lợi nhuận chưa lớn.`;
+    }
+  } else {
+    advice = `Trong trường hợp này, lãi đơn lại cho tổng nhận cao hơn lãi kép khoảng <strong>${fmt(Math.abs(diff))}</strong>. Điều này thường xảy ra khi chu kỳ ghép lãi được chọn quá dài (ví dụ ghép lãi theo năm) trong khi kỳ hạn gửi ngắn, khiến lãi kép chưa kịp ghép lần nào. <strong>Lời khuyên:</strong> nếu muốn hưởng lợi từ lãi kép, hãy chọn chu kỳ ghép lãi ngắn hơn (hàng tháng hoặc hàng quý) hoặc kéo dài kỳ hạn gửi để lãi có đủ thời gian ghép dồn.`;
+  }
+
+  if(extraMonthly>0){
+    advice += ` Việc gửi thêm đều đặn ${fmt(extraMonthly)}/tháng giúp gia tăng đáng kể tổng tài sản theo thời gian, đặc biệt khi kết hợp với lãi kép — đây là chiến lược "tích tiểu thành đại" rất phù hợp cho mục tiêu tiết kiệm dài hạn.`;
+  }
+
+  document.getElementById('cmpAdvice').innerHTML = advice;
+  document.getElementById('compareTypeCard').style.display='block';
 }
 
 /* ---------------- COMPARE BANKS ---------------- */
