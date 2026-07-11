@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SavePro — Lập kế hoạch tiết kiệm thông minh</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root{
+    --navy:#0B2545;
+    --navy-light:#13315C;
+    --teal:#2EC4B6;
+    --gold:#E8A33D;
+    --bg:#F5F7FA;
+    --surface:#FFFFFF;
+    --text:#0F1B2D;
+    --muted:#5B6B84;
+    --border:#DFE6EE;
+    --danger:#D64545;
+    --radius:14px;
+    --shadow:0 4px 18px rgba(11,37,69,0.07);
+  }
+  [data-theme="dark"]{
+    --bg:#0A1220;
+    --surface:#101B2E;
+    --text:#EAF0F8;
+    --muted:#8FA1BC;
+    --border:#1E2C44;
+    --navy:#EAF0F8;
+    --navy-light:#13315C;
+    --shadow:0 4px 18px rgba(0,0,0,0.35);
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);transition:background .25s,color .25s;}
+  h1,h2,h3{font-family:'Space Grotesk',sans-serif;margin:0;}
+  .mono{font-family:'IBM Plex Mono',monospace;}
+  .app{display:flex;min-height:100vh;}
+
+  /* Sidebar */
+  .sidebar{width:230px;flex-shrink:0;background:var(--navy);color:#EAF0F8;padding:28px 18px;display:flex;flex-direction:column;gap:6px;}
+  [data-theme="dark"] .sidebar{background:#060C16;}
+  .brand{display:flex;align-items:center;gap:10px;margin-bottom:28px;padding:0 6px;}
+  .brand-mark{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--teal),var(--gold));display:flex;align-items:center;justify-content:center;font-weight:700;color:#0B2545;font-family:'Space Grotesk';}
+  .brand-name{font-family:'Space Grotesk';font-weight:700;font-size:18px;letter-spacing:.2px;}
+  .brand-tag{font-size:11px;color:#8FA1BC;margin-top:-2px;}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:10px;cursor:pointer;font-size:14px;color:#C7D3E6;font-weight:500;}
+  .nav-item:hover{background:rgba(255,255,255,0.06);color:#fff;}
+  .nav-item.active{background:var(--teal);color:#062E2A;}
+  .nav-icon{width:18px;text-align:center;}
+  .sidebar-footer{margin-top:auto;padding-top:16px;border-top:1px solid rgba(255,255,255,0.1);}
+  .theme-toggle{display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,0.06);border-radius:10px;padding:9px 12px;font-size:13px;cursor:pointer;color:#C7D3E6;}
+
+  /* Main */
+  .main{flex:1;padding:30px 42px;max-width:1180px;}
+  .page-header{margin-bottom:26px;}
+  .eyebrow{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--teal);font-weight:600;}
+  .page-title{font-size:26px;margin-top:4px;}
+  .page-sub{color:var(--muted);font-size:14px;margin-top:6px;}
+
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:22px;box-shadow:var(--shadow);}
+  .card h3{font-size:15px;margin-bottom:16px;display:flex;align-items:center;gap:8px;}
+  .card h3 .num{font-family:'IBM Plex Mono';font-size:12px;color:var(--teal);border:1px solid var(--teal);border-radius:6px;padding:1px 6px;}
+
+  label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:6px;margin-top:14px;}
+  label:first-of-type{margin-top:0;}
+  input[type=number], input[type=text], select{
+    width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:9px;background:var(--bg);color:var(--text);font-size:14px;font-family:'IBM Plex Mono';
+  }
+  select{font-family:'Inter';}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .toggle-row{display:flex;align-items:center;justify-content:space-between;margin-top:14px;background:var(--bg);border:1px solid var(--border);border-radius:9px;padding:10px 12px;}
+  .switch{position:relative;width:40px;height:22px;flex-shrink:0;}
+  .switch input{opacity:0;width:0;height:0;}
+  .slider{position:absolute;inset:0;background:var(--border);border-radius:22px;cursor:pointer;transition:.2s;}
+  .slider:before{content:"";position:absolute;width:16px;height:16px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;}
+  input:checked + .slider{background:var(--teal);}
+  input:checked + .slider:before{transform:translateX(18px);}
+  .seg{display:flex;background:var(--bg);border:1px solid var(--border);border-radius:9px;padding:3px;margin-top:6px;}
+  .seg button{flex:1;border:none;background:transparent;padding:8px;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;color:var(--muted);}
+  .seg button.active{background:var(--navy);color:#fff;}
+  [data-theme="dark"] .seg button.active{background:var(--teal);color:#06251f;}
+
+  .btn{border:none;border-radius:10px;padding:12px 18px;font-weight:600;font-size:14px;cursor:pointer;font-family:'Inter';}
+  .btn-primary{background:var(--teal);color:#06251f;width:100%;margin-top:20px;font-size:15px;}
+  .btn-ghost{background:transparent;border:1px solid var(--border);color:var(--text);}
+  .btn-gold{background:var(--gold);color:#3A2400;}
+
+  .results{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px;}
+  .stat{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:14px;}
+  .stat .stat-label{font-size:12px;color:var(--muted);margin-bottom:6px;}
+  .stat .stat-value{font-family:'IBM Plex Mono';font-size:19px;font-weight:600;}
+  .stat.accent .stat-value{color:var(--teal);}
+  .stat.warn .stat-value{color:var(--danger);}
+
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--border);}
+  th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.4px;}
+  tr:last-child td{border-bottom:none;}
+  .rank-1{color:var(--teal);font-weight:700;}
+
+  .section{display:none;}
+  .section.active{display:block;animation:fade .3s ease;}
+  @keyframes fade{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+
+  .hero-number{font-family:'Space Grotesk';font-size:42px;font-weight:700;color:var(--teal);}
+  .chart-wrap{height:260px;margin-top:10px;}
+  .history-item{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);font-size:13px;}
+  .history-item:last-child{border-bottom:none;}
+  .history-item .h-main{font-weight:600;}
+  .history-item .h-sub{color:var(--muted);font-size:12px;}
+  .empty{color:var(--muted);font-size:13px;padding:14px 0;text-align:center;}
+  .footer-actions{display:flex;gap:10px;margin-top:16px;}
+  .full{grid-column:1/-1;}
+
+  @media (max-width:900px){
+    .app{flex-direction:column;}
+    .sidebar{width:100%;flex-direction:row;overflow-x:auto;padding:14px;align-items:center;}
+    .brand{margin-bottom:0;}
+    .sidebar-footer{margin-top:0;margin-left:auto;}
+    .nav-item{white-space:nowrap;}
+    .main{padding:20px;}
+    .grid{grid-template-columns:1fr;}
+    .row2, .results{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">S</div>
+      <div>
+        <div class="brand-name">SavePro</div>
+        <div class="brand-tag">Tính hôm nay — Biết tương lai</div>
+      </div>
+    </div>
+    <div class="nav-item active" data-target="calc"><span class="nav-icon">💰</span> Tính tiền lãi</div>
+    <div class="nav-item" data-target="compare"><span class="nav-icon">🏦</span> So sánh ngân hàng</div>
+    <div class="nav-item" data-target="plan"><span class="nav-icon">🎯</span> Lập kế hoạch</div>
+    <div class="nav-item" data-target="history"><span class="nav-icon">🕘</span> Lịch sử</div>
+    <div class="sidebar-footer">
+      <div class="theme-toggle" id="themeToggle">
+        <span id="themeLabel">🌙 Chế độ tối</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+
+    <!-- ================= CALCULATOR ================= -->
+    <section class="section active" id="calc">
+      <div class="page-header">
+        <div class="eyebrow">Máy tính lãi</div>
+        <div class="page-title">Tính tiền lãi cuối kỳ</div>
+        <div class="page-sub">Nhập số tiền gửi, chọn kỳ hạn, chọn lãi đơn hoặc lãi kép để xem kết quả và biểu đồ tăng trưởng.</div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h3><span class="num">01</span> Thông tin khoản gửi</h3>
+
+          <label>Số tiền gửi ban đầu (VNĐ)</label>
+          <input type="number" id="principal" value="100000000" min="0" step="1000000">
+
+          <div class="row2">
+            <div>
+              <label>Kỳ hạn</label>
+              <select id="term">
+                <option value="1">1 tháng</option>
+                <option value="3">3 tháng</option>
+                <option value="6" selected>6 tháng</option>
+                <option value="9">9 tháng</option>
+                <option value="12">12 tháng</option>
+                <option value="18">18 tháng</option>
+                <option value="24">24 tháng</option>
+                <option value="36">36 tháng</option>
+              </select>
+            </div>
+            <div>
+              <label>Ngân hàng (tự động điền lãi suất)</label>
+              <select id="bankSelect"></select>
+            </div>
+          </div>
+
+          <label>Lãi suất (%/năm)</label>
+          <input type="number" id="rate" value="5.5" step="0.05">
+
+          <label>Loại lãi</label>
+          <div class="seg">
+            <button class="active" data-type="simple">Lãi đơn</button>
+            <button data-type="compound">Lãi kép</button>
+          </div>
+
+          <div id="compoundPeriodWrap" style="display:none;">
+            <label>Chu kỳ ghép lãi</label>
+            <select id="compoundPeriod">
+              <option value="1">Hàng tháng</option>
+              <option value="3">3 tháng/lần</option>
+              <option value="6">6 tháng/lần</option>
+              <option value="12">Hàng năm</option>
+            </select>
+          </div>
+
+          <div class="toggle-row">
+            <span>Gửi thêm hàng tháng</span>
+            <label class="switch"><input type="checkbox" id="extraToggle"><span class="slider"></span></label>
+          </div>
+          <div id="extraWrap" style="display:none;">
+            <label>Số tiền gửi thêm mỗi tháng (VNĐ)</label>
+            <input type="number" id="extraAmount" value="2000000" step="500000">
+          </div>
+
+          <div class="toggle-row">
+            <span>Điều chỉnh theo lạm phát</span>
+            <label class="switch"><input type="checkbox" id="inflationToggle"><span class="slider"></span></label>
+          </div>
+          <div id="inflationWrap" style="display:none;">
+            <label>Tỷ lệ lạm phát ước tính (%/năm)</label>
+            <input type="number" id="inflationRate" value="3" step="0.1">
+          </div>
+
+          <button class="btn btn-primary" onclick="runCalculation()">Tính toán</button>
+        </div>
+
+        <div class="card">
+          <h3><span class="num">02</span> Kết quả</h3>
+          <div class="results">
+            <div class="stat">
+              <div class="stat-label">Tiền gốc</div>
+              <div class="stat-value mono" id="resPrincipal">—</div>
+            </div>
+            <div class="stat accent">
+              <div class="stat-label">Tiền lãi</div>
+              <div class="stat-value mono" id="resInterest">—</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Tổng nhận cuối kỳ</div>
+              <div class="stat-value mono" id="resTotal">—</div>
+            </div>
+          </div>
+          <div class="stat warn" id="inflationResultWrap" style="display:none;">
+            <div class="stat-label">Giá trị thực sau lạm phát</div>
+            <div class="stat-value mono" id="resReal">—</div>
+          </div>
+          <div class="chart-wrap"><canvas id="growthChart"></canvas></div>
+          <div class="footer-actions">
+            <button class="btn btn-ghost" onclick="exportPDF()">📄 Xuất PDF</button>
+            <button class="btn btn-ghost" onclick="exportCSV()">📊 Xuất Excel (CSV)</button>
+          </div>
+        </div>
+
+        <div class="card full" id="timelineCard" style="display:none;">
+          <h3><span class="num">03</span> Diễn biến theo từng kỳ</h3>
+          <table id="timelineTable"><thead><tr><th>Kỳ</th><th>Số dư</th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= COMPARE ================= -->
+    <section class="section" id="compare">
+      <div class="page-header">
+        <div class="eyebrow">So sánh</div>
+        <div class="page-title">So sánh lãi suất giữa các ngân hàng</div>
+        <div class="page-sub">Dùng dữ liệu lãi suất tham khảo bên dưới. Bạn nên cập nhật số liệu thực tế trước khi nộp bài.</div>
+      </div>
+      <div class="card">
+        <div class="row2">
+          <div>
+            <label>Số tiền gửi (VNĐ)</label>
+            <input type="number" id="cmpPrincipal" value="100000000" step="1000000">
+          </div>
+          <div>
+            <label>Kỳ hạn</label>
+            <select id="cmpTerm">
+              <option value="3">3 tháng</option>
+              <option value="6">6 tháng</option>
+              <option value="9">9 tháng</option>
+              <option value="12" selected>12 tháng</option>
+              <option value="18">18 tháng</option>
+              <option value="24">24 tháng</option>
+              <option value="36">36 tháng</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="runCompare()">So sánh ngay</button>
+        <div style="margin-top:20px;">
+          <table id="compareTable"><thead><tr><th>#</th><th>Ngân hàng</th><th>Lãi suất/năm</th><th>Tiền lãi nhận được</th><th>Tổng nhận</th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PLAN ================= -->
+    <section class="section" id="plan">
+      <div class="page-header">
+        <div class="eyebrow">Kế hoạch</div>
+        <div class="page-title">Lập kế hoạch đạt mục tiêu tiết kiệm</div>
+        <div class="page-sub">Cho biết mục tiêu, SavePro sẽ tính ngược số tiền cần gửi mỗi tháng.</div>
+      </div>
+      <div class="grid">
+        <div class="card">
+          <h3><span class="num">01</span> Mục tiêu của bạn</h3>
+          <label>Số tiền muốn có</label>
+          <input type="number" id="goalAmount" value="500000000" step="10000000">
+          <div class="row2">
+            <div>
+              <label>Trong bao nhiêu năm</label>
+              <input type="number" id="goalYears" value="5" step="1">
+            </div>
+            <div>
+              <label>Lãi suất kỳ vọng (%/năm)</label>
+              <input type="number" id="goalRate" value="6" step="0.1">
+            </div>
+          </div>
+          <label>Số tiền đã có sẵn (nếu có)</label>
+          <input type="number" id="goalStart" value="0" step="1000000">
+          <button class="btn btn-primary" onclick="runGoal()">Tính số tiền cần gửi</button>
+        </div>
+        <div class="card">
+          <h3><span class="num">02</span> Kết quả kế hoạch</h3>
+          <div class="stat-label">Bạn cần gửi mỗi tháng khoảng</div>
+          <div class="hero-number" id="goalMonthly">—</div>
+          <div class="results" style="margin-top:18px;">
+            <div class="stat">
+              <div class="stat-label">Tổng tiền đã gửi</div>
+              <div class="stat-value mono" id="goalContrib">—</div>
+            </div>
+            <div class="stat accent">
+              <div class="stat-label">Tiền lãi tích lũy</div>
+              <div class="stat-value mono" id="goalInterest">—</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= HISTORY ================= -->
+    <section class="section" id="history">
+      <div class="page-header">
+        <div class="eyebrow">Lịch sử</div>
+        <div class="page-title">Các lần tính gần đây</div>
+        <div class="page-sub">Lưu tự động trên trình duyệt của bạn (localStorage) — chưa cần đăng nhập.</div>
+      </div>
+      <div class="card">
+        <div id="historyList"></div>
+        <button class="btn btn-ghost" style="margin-top:14px;" onclick="clearHistory()">Xóa lịch sử</button>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<script>
+/* ---------------- NAVIGATION ---------------- */
+document.querySelectorAll('.nav-item').forEach(item=>{
+  item.addEventListener('click',()=>{
+    document.querySelectorAll('.nav-item').forEach(i=>i.classList.remove('active'));
+    document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+    item.classList.add('active');
+    document.getElementById(item.dataset.target).classList.add('active');
+    if(item.dataset.target==='history') renderHistory();
+  });
+});
+
+/* ---------------- THEME ---------------- */
+const themeToggle=document.getElementById('themeToggle');
+const themeLabel=document.getElementById('themeLabel');
+function applyTheme(t){
+  document.documentElement.setAttribute('data-theme',t);
+  themeLabel.textContent = t==='dark' ? '☀️ Chế độ sáng' : '🌙 Chế độ tối';
+  localStorage.setItem('savepro_theme',t);
+}
+applyTheme(localStorage.getItem('savepro_theme') || 'light');
+themeToggle.addEventListener('click',()=>{
+  const cur=document.documentElement.getAttribute('data-theme');
+  applyTheme(cur==='dark'?'light':'dark');
+});
+
+/* ---------------- SAMPLE BANK DATA (tham khảo, nên cập nhật số liệu thật) ---------------- */
+const banks = [
+  {name:"Vietcombank", rates:{1:2.1,3:2.6,6:3.4,9:3.5,12:4.7,18:4.7,24:4.8,36:4.8}},
+  {name:"BIDV",        rates:{1:2.1,3:2.6,6:3.5,9:3.6,12:4.8,18:4.8,24:4.9,36:4.9}},
+  {name:"Agribank",    rates:{1:2.1,3:2.6,6:3.5,9:3.6,12:4.8,18:4.7,24:4.8,36:4.8}},
+  {name:"Techcombank", rates:{1:2.4,3:2.9,6:3.9,9:3.9,12:4.9,18:4.6,24:4.6,36:4.6}},
+  {name:"MB Bank",     rates:{1:2.6,3:3.1,6:4.4,9:4.5,12:5.5,18:5.4,24:5.6,36:5.6}},
+  {name:"ACB",         rates:{1:2.5,3:3.0,6:4.1,9:4.2,12:5.0,18:5.0,24:5.2,36:5.3}},
+  {name:"TPBank",      rates:{1:2.7,3:3.3,6:4.6,9:4.7,12:5.6,18:5.5,24:5.7,36:5.7}},
+  {name:"VPBank",      rates:{1:2.6,3:3.2,6:4.4,9:4.5,12:5.4,18:5.3,24:5.5,36:5.5}},
+];
+
+const bankSelect = document.getElementById('bankSelect');
+bankSelect.innerHTML = '<option value="">— Tự nhập lãi suất —</option>' +
+  banks.map((b,i)=>`<option value="${i}">${b.name}</option>`).join('');
+
+function nearestTermKey(termMonths, ratesObj){
+  const keys = Object.keys(ratesObj).map(Number);
+  return keys.reduce((a,b)=>Math.abs(b-termMonths)<Math.abs(a-termMonths)?b:a);
+}
+
+bankSelect.addEventListener('change', updateRateFromBank);
+document.getElementById('term').addEventListener('change', updateRateFromBank);
+function updateRateFromBank(){
+  const idx = bankSelect.value;
+  if(idx==='') return;
+  const bank = banks[idx];
+  const term = Number(document.getElementById('term').value);
+  const key = nearestTermKey(term, bank.rates);
+  document.getElementById('rate').value = bank.rates[key];
+}
+
+/* ---------------- INTEREST TYPE TOGGLE ---------------- */
+let interestType='simple';
+document.querySelectorAll('#calc .seg button').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('#calc .seg button').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    interestType=btn.dataset.type;
+    document.getElementById('compoundPeriodWrap').style.display = interestType==='compound' ? 'block':'none';
+  });
+});
+
+document.getElementById('extraToggle').addEventListener('change',e=>{
+  document.getElementById('extraWrap').style.display = e.target.checked ? 'block':'none';
+});
+document.getElementById('inflationToggle').addEventListener('change',e=>{
+  document.getElementById('inflationWrap').style.display = e.target.checked ? 'block':'none';
+  document.getElementById('inflationResultWrap').style.display = e.target.checked ? 'block':'none';
+});
+
+/* ---------------- CORE CALCULATION ---------------- */
+function fmt(n){
+  return Math.round(n).toLocaleString('vi-VN') + ' đ';
+}
+
+let lastResult = null;
+let growthChart = null;
+
+function computeSeries({principal, annualRate, termMonths, type, compoundEveryMonths, extraMonthly}){
+  const monthlyRate = annualRate/100/12;
+  const series = [0];
+  let balance = principal;
+  const seriesBalances = [principal];
+
+  if(type==='simple'){
+    // simple interest applied linearly over the whole term, extra deposits earn pro-rated simple interest too
+    const totalInterestOnPrincipal = principal * (annualRate/100) * (termMonths/12);
+    for(let m=1;m<=termMonths;m++){
+      let bal = principal + totalInterestOnPrincipal*(m/termMonths);
+      if(extraMonthly>0){
+        // each extra deposit made at month k earns simple interest for remaining (termMonths-k) months
+        let extraPrincipalSoFar = extraMonthly*m;
+        let extraInterestSoFar = 0;
+        for(let k=1;k<=m;k++){
+          const remain = (m-k)/12;
+          extraInterestSoFar += extraMonthly * (annualRate/100) * remain;
+        }
+        bal += extraPrincipalSoFar + extraInterestSoFar;
+      }
+      seriesBalances.push(bal);
+    }
+  } else {
+    // compound interest, compounding every `compoundEveryMonths`
+    balance = principal;
+    const periodRate = Math.pow(1+monthlyRate,compoundEveryMonths)-1;
+    for(let m=1;m<=termMonths;m++){
+      if(extraMonthly>0) balance += extraMonthly;
+      if(m % compoundEveryMonths === 0){
+        balance *= (1+periodRate);
+      }
+      seriesBalances.push(balance);
+    }
+  }
+  return seriesBalances;
+}
+
+function runCalculation(){
+  const principal = Number(document.getElementById('principal').value)||0;
+  const annualRate = Number(document.getElementById('rate').value)||0;
+  const termMonths = Number(document.getElementById('term').value);
+  const compoundEveryMonths = Number(document.getElementById('compoundPeriod').value)||1;
+  const extraOn = document.getElementById('extraToggle').checked;
+  const extraMonthly = extraOn ? (Number(document.getElementById('extraAmount').value)||0) : 0;
+  const inflationOn = document.getElementById('inflationToggle').checked;
+  const inflationRate = Number(document.getElementById('inflationRate').value)||0;
+
+  const seriesBalances = computeSeries({principal, annualRate, termMonths, type:interestType, compoundEveryMonths, extraMonthly});
+  const finalBalance = seriesBalances[seriesBalances.length-1];
+  const totalContributed = principal + extraMonthly*termMonths;
+  const totalInterest = finalBalance - totalContributed;
+
+  document.getElementById('resPrincipal').textContent = fmt(totalContributed);
+  document.getElementById('resInterest').textContent = fmt(totalInterest);
+  document.getElementById('resTotal').textContent = fmt(finalBalance);
+
+  if(inflationOn){
+    const realValue = finalBalance / Math.pow(1+inflationRate/100, termMonths/12);
+    document.getElementById('resReal').textContent = fmt(realValue);
+  }
+
+  // chart
+  const labels = seriesBalances.map((_,i)=> i===0 ? 'Bắt đầu' : `Tháng ${i}`);
+  const ctx = document.getElementById('growthChart').getContext('2d');
+  if(growthChart) growthChart.destroy();
+  const isDark = document.documentElement.getAttribute('data-theme')==='dark';
+  growthChart = new Chart(ctx,{
+    type:'line',
+    data:{labels, datasets:[{
+      label:'Số dư',
+      data:seriesBalances,
+      borderColor:'#2EC4B6',
+      backgroundColor:'rgba(46,196,182,0.15)',
+      fill:true,
+      tension:0.3,
+      pointRadius:0,
+    }]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{ticks:{color: isDark?'#8FA1BC':'#5B6B84', maxTicksLimit:8}, grid:{display:false}},
+        y:{ticks:{color: isDark?'#8FA1BC':'#5B6B84', callback:v=>Math.round(v/1000000)+'tr'}, grid:{color: isDark?'#1E2C44':'#DFE6EE'}}
+      }
+    }
+  });
+
+  // timeline table
+  const tbody = document.querySelector('#timelineTable tbody');
+  tbody.innerHTML='';
+  seriesBalances.forEach((b,i)=>{
+    if(i===0) return;
+    const tr=document.createElement('tr');
+    tr.innerHTML = `<td>Tháng ${i}</td><td class="mono">${fmt(b)}</td>`;
+    tbody.appendChild(tr);
+  });
+  document.getElementById('timelineCard').style.display='block';
+
+  lastResult = {principal, annualRate, termMonths, interestType, totalContributed, totalInterest, finalBalance};
+  saveHistory(lastResult);
+}
+
+/* ---------------- COMPARE BANKS ---------------- */
+function runCompare(){
+  const principal = Number(document.getElementById('cmpPrincipal').value)||0;
+  const termMonths = Number(document.getElementById('cmpTerm').value);
+  const rows = banks.map(b=>{
+    const key = nearestTermKey(termMonths, b.rates);
+    const rate = b.rates[key];
+    const interest = principal * (rate/100) * (termMonths/12);
+    return {name:b.name, rate, interest, total: principal+interest};
+  }).sort((a,b)=>b.interest-a.interest);
+
+  const tbody = document.querySelector('#compareTable tbody');
+  tbody.innerHTML = rows.map((r,i)=>`
+    <tr>
+      <td>${i+1}</td>
+      <td class="${i===0?'rank-1':''}">${r.name}${i===0?' 🏆':''}</td>
+      <td class="mono">${r.rate}%</td>
+      <td class="mono">${fmt(r.interest)}</td>
+      <td class="mono">${fmt(r.total)}</td>
+    </tr>`).join('');
+}
+runCompare();
+
+/* ---------------- GOAL PLANNING (reverse annuity) ---------------- */
+function runGoal(){
+  const goal = Number(document.getElementById('goalAmount').value)||0;
+  const years = Number(document.getElementById('goalYears').value)||1;
+  const rate = Number(document.getElementById('goalRate').value)||0;
+  const start = Number(document.getElementById('goalStart').value)||0;
+  const months = years*12;
+  const monthlyRate = rate/100/12;
+
+  const futureValueOfStart = start * Math.pow(1+monthlyRate, months);
+  const remainingGoal = Math.max(goal - futureValueOfStart, 0);
+
+  let monthlyPayment;
+  if(monthlyRate===0){
+    monthlyPayment = remainingGoal/months;
+  } else {
+    monthlyPayment = remainingGoal * monthlyRate / (Math.pow(1+monthlyRate,months)-1);
+  }
+
+  const totalContributed = start + monthlyPayment*months;
+  const totalInterest = goal - totalContributed;
+
+  document.getElementById('goalMonthly').textContent = fmt(monthlyPayment) + ' /tháng';
+  document.getElementById('goalContrib').textContent = fmt(totalContributed);
+  document.getElementById('goalInterest').textContent = fmt(Math.max(totalInterest,0));
+}
+runGoal();
+
+/* ---------------- HISTORY (localStorage) ---------------- */
+function saveHistory(result){
+  const list = JSON.parse(localStorage.getItem('savepro_history')||'[]');
+  list.unshift({...result, time:new Date().toLocaleString('vi-VN')});
+  localStorage.setItem('savepro_history', JSON.stringify(list.slice(0,10)));
+}
+function renderHistory(){
+  const list = JSON.parse(localStorage.getItem('savepro_history')||'[]');
+  const el = document.getElementById('historyList');
+  if(list.length===0){ el.innerHTML = '<div class="empty">Chưa có lần tính nào.</div>'; return; }
+  el.innerHTML = list.map(h=>`
+    <div class="history-item">
+      <div>
+        <div class="h-main">${fmt(h.principal)} · ${h.termMonths} tháng · ${h.annualRate}% (${h.interestType==='simple'?'lãi đơn':'lãi kép'})</div>
+        <div class="h-sub">${h.time}</div>
+      </div>
+      <div class="mono" style="color:var(--teal);font-weight:600;">${fmt(h.finalBalance)}</div>
+    </div>`).join('');
+}
+function clearHistory(){
+  localStorage.removeItem('savepro_history');
+  renderHistory();
+}
+
+/* ---------------- EXPORT PDF / CSV ---------------- */
+function exportPDF(){
+  if(!lastResult){ alert('Vui lòng tính toán trước khi xuất PDF.'); return; }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  doc.setFontSize(16); doc.text('SavePro - Báo cáo tính lãi tiết kiệm', 14, 18);
+  doc.setFontSize(11);
+  const lines = [
+    `Số tiền gốc: ${fmt(lastResult.principal)}`,
+    `Kỳ hạn: ${lastResult.termMonths} tháng`,
+    `Lãi suất: ${lastResult.annualRate}%/năm`,
+    `Loại lãi: ${lastResult.interestType==='simple'?'Lãi đơn':'Lãi kép'}`,
+    `Tổng đã gửi: ${fmt(lastResult.totalContributed)}`,
+    `Tiền lãi: ${fmt(lastResult.totalInterest)}`,
+    `Tổng nhận cuối kỳ: ${fmt(lastResult.finalBalance)}`,
+  ];
+  lines.forEach((l,i)=> doc.text(l, 14, 32 + i*8));
+  doc.save('savepro-bao-cao.pdf');
+}
+function exportCSV(){
+  if(!lastResult){ alert('Vui lòng tính toán trước khi xuất Excel.'); return; }
+  let csv = 'Chỉ tiêu,Giá trị\n';
+  csv += `Số tiền gốc,${lastResult.principal}\n`;
+  csv += `Kỳ hạn (tháng),${lastResult.termMonths}\n`;
+  csv += `Lãi suất (%/năm),${lastResult.annualRate}\n`;
+  csv += `Loại lãi,${lastResult.interestType==='simple'?'Lãi đơn':'Lãi kép'}\n`;
+  csv += `Tổng đã gửi,${lastResult.totalContributed}\n`;
+  csv += `Tiền lãi,${lastResult.totalInterest}\n`;
+  csv += `Tổng nhận cuối kỳ,${lastResult.finalBalance}\n`;
+  const blob = new Blob(["\uFEFF"+csv], {type:'text/csv;charset=utf-8;'});
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'savepro-ket-qua.csv';
+  link.click();
+}
+
+/* init */
+runCalculation();
+</script>
+</body>
+</html>
